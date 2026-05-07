@@ -1,0 +1,1350 @@
+openapi: 3.0.3
+info:
+  title: Bimbel Public API
+  version: 1.0.0
+  description: |
+    Public landing and conversion API for web frontend.
+
+    ## Authentication
+    All endpoints require a public JWT bearer token obtained from `/v1/public/token`, except the token endpoint itself.
+
+    ### Quick Start
+    1) Get a public token
+       `curl -X POST 'http://localhost:3000/v1/public/token' -H 'accept: application/json'`
+    2) Use the token for requests
+       `curl -X GET 'http://localhost:3000/v1/public/landing?currency=IDR' -H 'accept: application/json' -H 'Authorization: Bearer <public_token>'`
+
+    ### 401 Unauthorized
+    If you call any public endpoint without the `Authorization: Bearer <public_token>` header, the API returns 401.
+    Use the `/v1/public/token` endpoint first, then repeat the request with the token.
+
+    ## Security
+    - All requests must include `Authorization: Bearer <public_token>` header
+    - Sensitive data (prices, discounts) are encrypted using AES-256-GCM
+    - Public tokens are valid for 30 days
+servers:
+  - url: http://localhost:3000
+tags:
+  - name: Public
+    description: Public APIs for landing, conversion, trust, and tracking.
+security:
+  - bearerAuth: []
+paths:
+  /v1/public/token:
+    post:
+      tags: [Public]
+      summary: Issue public bearer token
+      operationId: postPublicToken
+      security: []
+      responses:
+        '200':
+          description: Public token issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicTokenResponse'
+  /v1/public/landing:
+    get:
+      tags: [Public]
+      summary: Get landing payload
+      operationId: getPublicLanding
+      parameters:
+        - $ref: '#/components/parameters/level'
+        - $ref: '#/components/parameters/deliveryMode'
+        - $ref: '#/components/parameters/branchCode'
+        - $ref: '#/components/parameters/currency'
+        - $ref: '#/components/parameters/billingPeriodMonths'
+        - $ref: '#/components/parameters/sessionId'
+        - $ref: '#/components/parameters/userId'
+      responses:
+        '200':
+          description: Landing payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LandingResponse'
+  /v1/public/plans:
+    get:
+      tags: [Public]
+      summary: List active plans
+      operationId: getPublicPlans
+      parameters:
+        - $ref: '#/components/parameters/level'
+        - $ref: '#/components/parameters/deliveryMode'
+        - $ref: '#/components/parameters/branchCode'
+        - $ref: '#/components/parameters/currency'
+        - $ref: '#/components/parameters/billingPeriodMonths'
+        - $ref: '#/components/parameters/includePrices'
+      responses:
+        '200':
+          description: Plan list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanListResponse'
+  /v1/public/plans/{plan_code}:
+    get:
+      tags: [Public]
+      summary: Get plan detail by code
+      operationId: getPublicPlanByCode
+      parameters:
+        - $ref: '#/components/parameters/planCodePath'
+        - $ref: '#/components/parameters/branchCode'
+        - $ref: '#/components/parameters/deliveryMode'
+        - $ref: '#/components/parameters/currency'
+        - $ref: '#/components/parameters/billingPeriodMonths'
+        - $ref: '#/components/parameters/onDate'
+      responses:
+        '200':
+          description: Plan detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanDetailResponse'
+        '404':
+          description: Plan not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/public/plans/{plan_code}/prices:
+    get:
+      tags: [Public]
+      summary: List prices for plan
+      operationId: getPublicPlanPrices
+      parameters:
+        - $ref: '#/components/parameters/planCodePath'
+        - $ref: '#/components/parameters/branchCode'
+        - $ref: '#/components/parameters/deliveryMode'
+        - $ref: '#/components/parameters/currency'
+        - $ref: '#/components/parameters/billingPeriodMonths'
+        - $ref: '#/components/parameters/onDate'
+      responses:
+        '200':
+          description: Prices by plan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanPricesResponse'
+        '404':
+          description: Plan not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/public/checkout/quote:
+    post:
+      tags: [Public]
+      summary: Build checkout quote
+      operationId: postPublicCheckoutQuote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutQuoteRequest'
+      responses:
+        '200':
+          description: Calculated quote
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutQuoteResponse'
+        '400':
+          description: Invalid input or no price available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/public/checkout/confirm:
+    post:
+      tags: [Public]
+      summary: Confirm checkout into subscription and enrollment
+      operationId: postPublicCheckoutConfirm
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutConfirmRequest'
+      responses:
+        '200':
+          description: Created subscription and optional cohort enrollment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutConfirmResponse'
+        '400':
+          description: Invalid checkout input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/public/promotions/validate:
+    post:
+      tags: [Public]
+      summary: Validate promotion against checkout context
+      operationId: postPublicPromotionValidate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromotionValidationRequest'
+      responses:
+        '200':
+          description: Promotion validation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromotionValidationResponse'
+  /v1/public/branches:
+    get:
+      tags: [Public]
+      summary: List branches
+      operationId: getPublicBranches
+      responses:
+        '200':
+          description: Branch list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchListResponse'
+  /v1/public/cohorts:
+    get:
+      tags: [Public]
+      summary: List cohorts
+      operationId: getPublicCohorts
+      parameters:
+        - $ref: '#/components/parameters/branchCode'
+        - $ref: '#/components/parameters/deliveryMode'
+        - $ref: '#/components/parameters/cohortStatus'
+        - $ref: '#/components/parameters/startsFrom'
+        - $ref: '#/components/parameters/startsTo'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: Cohort list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CohortListResponse'
+  /v1/public/cohorts/{cohort_id}:
+    get:
+      tags: [Public]
+      summary: Get cohort detail
+      operationId: getPublicCohortById
+      parameters:
+        - $ref: '#/components/parameters/cohortIdPath'
+      responses:
+        '200':
+          description: Cohort detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CohortDetailResponse'
+        '404':
+          description: Cohort not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/public/cohorts/{cohort_id}/schedule:
+    get:
+      tags: [Public]
+      summary: Get cohort schedule
+      operationId: getPublicCohortSchedule
+      parameters:
+        - $ref: '#/components/parameters/cohortIdPath'
+      responses:
+        '200':
+          description: Cohort schedule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CohortScheduleResponse'
+        '404':
+          description: Cohort not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/public/testimonials:
+    get:
+      tags: [Public]
+      summary: List testimonials
+      operationId: getPublicTestimonials
+      parameters:
+        - $ref: '#/components/parameters/level'
+        - $ref: '#/components/parameters/deliveryMode'
+        - $ref: '#/components/parameters/subjectCode'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: Testimonial list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestimonialsResponse'
+  /v1/public/stats:
+    get:
+      tags: [Public]
+      summary: Get public stats
+      operationId: getPublicStats
+      responses:
+        '200':
+          description: Public stats
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatsResponse'
+  /v1/public/faq:
+    get:
+      tags: [Public]
+      summary: List FAQ
+      operationId: getPublicFaq
+      parameters:
+        - $ref: '#/components/parameters/level'
+        - $ref: '#/components/parameters/deliveryMode'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: FAQ list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaqResponse'
+  /v1/public/content/landing:
+    get:
+      tags: [Public]
+      summary: List landing content sections
+      operationId: getPublicLandingContent
+      parameters:
+        - $ref: '#/components/parameters/contentKey'
+      responses:
+        '200':
+          description: Landing content
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LandingContentResponse'
+  /v1/public/events:
+    post:
+      tags: [Public]
+      summary: Track public event
+      operationId: postPublicEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicEventRequest'
+      responses:
+        '200':
+          description: Event accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicEventResponse'
+  /v1/public/experiments:
+    get:
+      tags: [Public]
+      summary: List active experiments or resolve assignment by session
+      operationId: getPublicExperiments
+      parameters:
+        - $ref: '#/components/parameters/sessionId'
+        - $ref: '#/components/parameters/userId'
+      responses:
+        '200':
+          description: Experiment payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperimentsResponse'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from /v1/public/token endpoint
+  parameters:
+    planCodePath:
+      name: plan_code
+      in: path
+      required: true
+      schema:
+        type: string
+    cohortIdPath:
+      name: cohort_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    level:
+      name: level
+      in: query
+      schema:
+        type: string
+        enum: [SD, SMP, SMA]
+    deliveryMode:
+      name: delivery_mode
+      in: query
+      schema:
+        type: string
+        enum: [ONLINE, OFFLINE, HYBRID]
+    branchCode:
+      name: branch_code
+      in: query
+      schema:
+        type: string
+    currency:
+      name: currency
+      in: query
+      schema:
+        type: string
+        example: IDR
+    billingPeriodMonths:
+      name: billing_period_months
+      in: query
+      schema:
+        type: integer
+        enum: [1, 3, 12]
+    includePrices:
+      name: include_prices
+      in: query
+      schema:
+        type: boolean
+    sessionId:
+      name: session_id
+      in: query
+      schema:
+        type: string
+    userId:
+      name: user_id
+      in: query
+      schema:
+        type: string
+        format: uuid
+    onDate:
+      name: on_date
+      in: query
+      schema:
+        type: string
+        format: date
+    cohortStatus:
+      name: status
+      in: query
+      schema:
+        type: string
+        enum: [planned, active, ended, canceled]
+    startsFrom:
+      name: starts_from
+      in: query
+      schema:
+        type: string
+        format: date
+    startsTo:
+      name: starts_to
+      in: query
+      schema:
+        type: string
+        format: date
+    subjectCode:
+      name: subject_code
+      in: query
+      schema:
+        type: string
+    limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+    contentKey:
+      name: key
+      in: query
+      schema:
+        type: string
+  schemas:
+    PublicTokenResponse:
+      type: object
+      properties:
+        access_token:
+          type: string
+          description: Public JWT token to be used in Authorization header
+    ErrorResponse:
+      type: object
+      properties:
+        statusCode:
+          type: integer
+        message:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+        error:
+          type: string
+    Branch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        city:
+          type: string
+          nullable: true
+        timezone:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+    BranchListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Branch'
+        count:
+          type: integer
+    PlanPrice:
+      type: object
+      description: Plan pricing information (price_cents field is encrypted)
+      properties:
+        id:
+          type: string
+          format: uuid
+        plan_id:
+          type: string
+          format: uuid
+        branch_id:
+          type: string
+          format: uuid
+          nullable: true
+        branch_code:
+          type: string
+          nullable: true
+        branch_name:
+          type: string
+          nullable: true
+        delivery_mode:
+          type: string
+          enum: [ONLINE, OFFLINE, HYBRID]
+        billing_period_months:
+          type: integer
+          enum: [1, 3, 12]
+        currency:
+          type: string
+        price_cents:
+          oneOf:
+            - type: integer
+              description: Original price in cents
+            - $ref: '#/components/schemas/EncryptedField'
+              description: Encrypted price data
+        seat_included:
+          type: integer
+        is_active:
+          type: boolean
+        effective_from:
+          type: string
+          format: date-time
+          nullable: true
+        effective_to:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+    Plan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        plan_code:
+          type: string
+        name:
+          type: string
+        level:
+          type: string
+          nullable: true
+          enum: [SD, SMP, SMA]
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+        starting_price_cents:
+          type: integer
+          nullable: true
+        starting_currency:
+          type: string
+          nullable: true
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanPrice'
+    PlanListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Plan'
+        count:
+          type: integer
+    PlanDetailResponse:
+      type: object
+      properties:
+        item:
+          $ref: '#/components/schemas/Plan'
+    PlanPricesResponse:
+      type: object
+      properties:
+        plan_code:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanPrice'
+        count:
+          type: integer
+    CheckoutQuoteAddonInput:
+      type: object
+      required: [addon_code]
+      properties:
+        addon_code:
+          type: string
+        quantity:
+          type: integer
+          minimum: 1
+    CheckoutQuoteRequest:
+      type: object
+      required: [plan_code, delivery_mode, billing_period_months]
+      properties:
+        plan_code:
+          type: string
+        delivery_mode:
+          type: string
+          enum: [ONLINE, OFFLINE, HYBRID]
+        billing_period_months:
+          type: integer
+          enum: [1, 3, 12]
+        branch_code:
+          type: string
+        currency:
+          type: string
+          default: IDR
+        seats:
+          type: integer
+          minimum: 1
+          default: 1
+        addons:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckoutQuoteAddonInput'
+        promotion_code:
+          type: string
+        level:
+          type: string
+          enum: [SD, SMP, SMA]
+        user_id:
+          type: string
+          format: uuid
+    CheckoutPerson:
+      type: object
+      properties:
+        email:
+          type: string
+        phone:
+          type: string
+        password:
+          type: string
+          format: password
+    CheckoutConfirmRequest:
+      allOf:
+        - $ref: '#/components/schemas/CheckoutQuoteRequest'
+        - type: object
+          required: [customer]
+          properties:
+            customer:
+              $ref: '#/components/schemas/CheckoutPerson'
+            student:
+              $ref: '#/components/schemas/CheckoutPerson'
+            session_id:
+              type: string
+            cohort_id:
+              type: string
+              format: uuid
+    QuotePlan:
+      type: object
+      description: Plan details in checkout quote (unit_price_cents is encrypted)
+      properties:
+        plan_code:
+          type: string
+        plan_name:
+          type: string
+        level:
+          type: string
+          nullable: true
+        price_id:
+          type: string
+          format: uuid
+        unit_price_cents:
+          oneOf:
+            - type: integer
+              description: Original unit price in cents
+            - $ref: '#/components/schemas/EncryptedField'
+              description: Encrypted unit price data
+        seat_included:
+          type: integer
+        branch_code:
+          type: string
+          nullable: true
+    QuoteAddon:
+      type: object
+      description: Addon details in checkout quote (unit_price_cents, total_price_cents are encrypted)
+      properties:
+        addon_code:
+          type: string
+        addon_name:
+          type: string
+        type:
+          type: string
+        quantity:
+          type: integer
+        unit_price_cents:
+          oneOf:
+            - type: integer
+              description: Original unit price in cents
+            - $ref: '#/components/schemas/EncryptedField'
+              description: Encrypted unit price data
+        total_price_cents:
+          oneOf:
+            - type: integer
+              description: Original total price in cents
+            - $ref: '#/components/schemas/EncryptedField'
+              description: Encrypted total price data
+        price_id:
+          type: string
+          format: uuid
+        branch_code:
+          type: string
+          nullable: true
+        delivery_mode:
+          type: string
+          nullable: true
+        billing_period_months:
+          type: integer
+          nullable: true
+        is_one_time:
+          type: boolean
+    Promotion:
+      type: object
+      description: Promotion details (discount_value is encrypted)
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        discount_type:
+          type: string
+          enum: [percent, fixed]
+        discount_value:
+          oneOf:
+            - type: number
+              description: Original discount value
+            - $ref: '#/components/schemas/EncryptedField'
+              description: Encrypted discount value
+        currency:
+          type: string
+          nullable: true
+        starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        max_redemptions:
+          type: integer
+          nullable: true
+        max_redemptions_per_user:
+          type: integer
+          nullable: true
+        is_stackable:
+          type: boolean
+        is_active:
+          type: boolean
+    PromotionRuleResult:
+      type: object
+      properties:
+        rule_type:
+          type: string
+        matched:
+          type: boolean
+        detail:
+          type: string
+    PromotionValidationRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+        plan_code:
+          type: string
+        level:
+          type: string
+          enum: [SD, SMP, SMA]
+        delivery_mode:
+          type: string
+          enum: [ONLINE, OFFLINE, HYBRID]
+        billing_period_months:
+          type: integer
+          enum: [1, 3, 12]
+        branch_code:
+          type: string
+        currency:
+          type: string
+        subtotal_cents:
+          type: integer
+          minimum: 0
+        user_id:
+          type: string
+          format: uuid
+    PromotionValidationResponse:
+      type: object
+      description: Promotion validation response (discount_cents is encrypted)
+      properties:
+        code:
+          type: string
+        valid:
+          type: boolean
+        reason:
+          type: string
+          nullable: true
+        discount_cents:
+          oneOf:
+            - type: integer
+              description: Original discount in cents
+            - $ref: '#/components/schemas/EncryptedField'
+              description: Encrypted discount data
+        promotion:
+          allOf:
+            - $ref: '#/components/schemas/Promotion'
+          nullable: true
+        applied_rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/PromotionRuleResult'
+    CheckoutQuoteResponse:
+      type: object
+      properties:
+        currency:
+          type: string
+        seats:
+          type: integer
+        billing_period_months:
+          type: integer
+        delivery_mode:
+          type: string
+        subtotal_cents:
+          type: integer
+        discount_cents:
+          type: integer
+        total_cents:
+          type: integer
+        plan:
+          $ref: '#/components/schemas/QuotePlan'
+        addons:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteAddon'
+        promotion:
+          type: object
+          nullable: true
+          properties:
+            code:
+              type: string
+            valid:
+              type: boolean
+            reason:
+              type: string
+              nullable: true
+            discount_cents:
+              type: integer
+            applied_rules:
+              type: array
+              items:
+                $ref: '#/components/schemas/PromotionRuleResult'
+            promotion:
+              allOf:
+                - $ref: '#/components/schemas/Promotion'
+              nullable: true
+        computed_at:
+          type: string
+          format: date-time
+    CheckoutConfirmResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        customer_user_id:
+          type: string
+          format: uuid
+        student_user_id:
+          type: string
+          format: uuid
+        subscription:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            item_id:
+              type: string
+              format: uuid
+            status:
+              type: string
+            starts_at:
+              type: string
+              format: date-time
+            ends_at:
+              type: string
+              format: date-time
+              nullable: true
+            subtotal_cents:
+              oneOf:
+                - type: integer
+                - $ref: '#/components/schemas/EncryptedField'
+            discount_cents:
+              oneOf:
+                - type: integer
+                - $ref: '#/components/schemas/EncryptedField'
+            total_cents:
+              oneOf:
+                - type: integer
+                - $ref: '#/components/schemas/EncryptedField'
+            currency:
+              type: string
+        enrollment:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            status:
+              type: string
+            cohort:
+              type: object
+              nullable: true
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                delivery_mode:
+                  type: string
+                start_date:
+                  type: string
+                  format: date-time
+                  nullable: true
+        quote:
+          $ref: '#/components/schemas/CheckoutQuoteResponse'
+        next_steps:
+          type: array
+          items:
+            type: string
+    CourseSubject:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        name:
+          type: string
+    CourseGrade:
+      type: object
+      properties:
+        id:
+          type: integer
+        level:
+          type: string
+        number:
+          type: integer
+    CohortCourse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        subject:
+          allOf:
+            - $ref: '#/components/schemas/CourseSubject'
+          nullable: true
+        grade:
+          allOf:
+            - $ref: '#/components/schemas/CourseGrade'
+          nullable: true
+    Cohort:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+        delivery_mode:
+          type: string
+        start_date:
+          type: string
+          format: date-time
+          nullable: true
+        end_date:
+          type: string
+          format: date-time
+          nullable: true
+        timezone:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        branch:
+          allOf:
+            - $ref: '#/components/schemas/Branch'
+          nullable: true
+        course:
+          allOf:
+            - $ref: '#/components/schemas/CohortCourse'
+          nullable: true
+        enrollment_count:
+          type: integer
+        schedule_count:
+          type: integer
+    CohortListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cohort'
+        count:
+          type: integer
+    CohortDetailResponse:
+      type: object
+      properties:
+        item:
+          $ref: '#/components/schemas/Cohort'
+    CohortScheduleItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        cohort_id:
+          type: string
+          format: uuid
+        lesson_id:
+          type: string
+          format: uuid
+        scheduled_at:
+          type: string
+          format: date-time
+          nullable: true
+        meeting_no:
+          type: integer
+          nullable: true
+        status:
+          type: string
+        lesson:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
+            content_type:
+              type: string
+            duration_minutes:
+              type: integer
+              nullable: true
+            module:
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                module_index:
+                  type: integer
+                title:
+                  type: string
+                course:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    title:
+                      type: string
+    CohortScheduleResponse:
+      type: object
+      properties:
+        cohort_id:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CohortScheduleItem'
+        count:
+          type: integer
+    Testimonial:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        level:
+          type: string
+          nullable: true
+        delivery_mode:
+          type: string
+          nullable: true
+        name:
+          type: string
+        role:
+          type: string
+          nullable: true
+        text:
+          type: string
+        rating:
+          type: integer
+          nullable: true
+        subject_code:
+          type: string
+          nullable: true
+        subject_name:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+    TestimonialsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Testimonial'
+        count:
+          type: integer
+    PublicStatItem:
+      type: object
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+    StatsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicStatItem'
+        count:
+          type: integer
+        by_key:
+          type: object
+          additionalProperties:
+            type: string
+    FaqItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        level:
+          type: string
+          nullable: true
+        delivery_mode:
+          type: string
+          nullable: true
+        question:
+          type: string
+        answer:
+          type: string
+        position:
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+    FaqResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FaqItem'
+        count:
+          type: integer
+    LandingContentItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        key:
+          type: string
+        content:
+          type: object
+          additionalProperties: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+    LandingContentResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LandingContentItem'
+        count:
+          type: integer
+        by_key:
+          type: object
+          additionalProperties: true
+    PublicEventRequest:
+      type: object
+      required: [session_id, event]
+      properties:
+        session_id:
+          type: string
+        user_id:
+          type: string
+          format: uuid
+        event:
+          type: string
+        props:
+          type: object
+          additionalProperties: true
+        occurred_at:
+          type: string
+          format: date-time
+    PublicEventResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        event_id:
+          type: string
+          format: uuid
+        occurred_at:
+          type: string
+          format: date-time
+          nullable: true
+    ExperimentItem:
+      type: object
+      properties:
+        experiment_key:
+          type: string
+        variant:
+          type: string
+          nullable: true
+        payload:
+          type: object
+          additionalProperties: true
+          nullable: true
+        variants:
+          type: object
+          additionalProperties: true
+        is_active:
+          type: boolean
+          nullable: true
+        assigned_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+    ExperimentsResponse:
+      type: object
+      properties:
+        session_id:
+          type: string
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExperimentItem'
+        count:
+          type: integer
+    EncryptedField:
+      type: object
+      description: AES-256-GCM encrypted field containing base64-encoded encrypted data
+      properties:
+        iv:
+          type: string
+          description: Initialization vector (base64)
+        tag:
+          type: string
+          description: Authentication tag (base64)
+        data:
+          type: string
+          description: Encrypted data (base64)
+    LandingResponse:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        content:
+          $ref: '#/components/schemas/LandingContentResponse'
+        plans:
+          $ref: '#/components/schemas/PlanListResponse'
+        testimonials:
+          $ref: '#/components/schemas/TestimonialsResponse'
+        stats:
+          $ref: '#/components/schemas/StatsResponse'
+        faq:
+          $ref: '#/components/schemas/FaqResponse'
+        experiments:
+          $ref: '#/components/schemas/ExperimentsResponse'
